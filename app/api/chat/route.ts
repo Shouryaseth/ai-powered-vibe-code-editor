@@ -14,7 +14,14 @@ interface EnhancePromptRequest {
   }
 }
 
+const GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions"
+
 async function generateAIResponse(messages: ChatMessage[]) {
+  const apiKey = process.env.GROQ_API_KEY
+  if (!apiKey) {
+    throw new Error("GROQ_API_KEY is not configured in environment variables")
+  }
+
   const systemPrompt = `You are an expert AI coding assistant. You help developers with:
 - Code explanations and debugging
 - Best practices and architecture advice
@@ -27,29 +34,22 @@ Keep responses concise but comprehensive. Use code blocks with language specific
 
   const fullMessages = [{ role: "system", content: systemPrompt }, ...messages]
 
-  const prompt = fullMessages.map((msg) => `${msg.role}: ${msg.content}`).join("\n\n")
-
   const controller = new AbortController()
   const timeoutId = setTimeout(() => controller.abort(), 15000)
 
   try {
-    const response = await fetch("http://localhost:11434/api/generate", {
+    const response = await fetch(GROQ_API_URL, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
       },
       body: JSON.stringify({
-        model: "codellama:latest",
-        prompt,
-        stream: false,
-        options: {
-          temperature: 0.7,
-          top_p: 0.9,
-          max_tokens: 1000,
-          num_predict: 1000,
-          repeat_penalty: 1.1,
-          context_length: 4096,
-        },
+        model: process.env.AI_MODEL || "openai/gpt-oss-20b",
+        messages: fullMessages,
+        temperature: 0.7,
+        top_p: 0.9,
+        max_tokens: 1000,
       }),
       signal: controller.signal,
     })
@@ -63,10 +63,11 @@ Keep responses concise but comprehensive. Use code blocks with language specific
     }
 
     const data = await response.json()
-    if (!data.response) {
+    const reply = data.choices?.[0]?.message?.content
+    if (!reply) {
       throw new Error("No response from AI model")
     }
-    return data.response.trim()
+    return reply.trim()
   } catch (error) {
     clearTimeout(timeoutId)
     if ((error as Error).name === "AbortError") {
@@ -78,6 +79,11 @@ Keep responses concise but comprehensive. Use code blocks with language specific
 }
 
 async function enhancePrompt(request: EnhancePromptRequest) {
+  const apiKey = process.env.GROQ_API_KEY
+  if (!apiKey) {
+    return request.prompt
+  }
+
   const enhancementPrompt = `You are a prompt enhancement assistant. Take the user's basic prompt and enhance it to be more specific, detailed, and effective for a coding AI assistant.
 
 Original prompt: "${request.prompt}"
@@ -94,19 +100,17 @@ Enhanced prompt should:
 Return only the enhanced prompt, nothing else.`
 
   try {
-    const response = await fetch("http://localhost:11434/api/generate", {
+    const response = await fetch(GROQ_API_URL, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
       },
       body: JSON.stringify({
-        model: "codellama:latest",
-        prompt: enhancementPrompt,
-        stream: false,
-        options: {
-          temperature: 0.3,
-          max_tokens: 500,
-        },
+        model: process.env.AI_MODEL || "openai/gpt-oss-20b",
+        messages: [{ role: "user", content: enhancementPrompt }],
+        temperature: 0.3,
+        max_tokens: 500,
       }),
     })
 
@@ -115,7 +119,7 @@ Return only the enhanced prompt, nothing else.`
     }
 
     const data = await response.json()
-    return data.response?.trim() || request.prompt
+    return data.choices?.[0]?.message?.content?.trim() || request.prompt
   } catch (error) {
     console.error("Prompt enhancement error:", error)
     return request.prompt // Return original if enhancement fails

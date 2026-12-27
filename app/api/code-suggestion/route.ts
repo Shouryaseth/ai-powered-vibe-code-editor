@@ -21,6 +21,8 @@ interface CodeContext {
   incompletePatterns: string[]
 }
 
+const GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions"
+
 export async function POST(request: NextRequest) {
   try {
     const body: CodeSuggestionRequest = await request.json()
@@ -37,7 +39,7 @@ export async function POST(request: NextRequest) {
     // Build AI prompt
     const prompt = buildPrompt(context, suggestionType)
 
-    // Call AI service (replace with your AI service)
+    // Call Groq AI service
     const suggestion = await generateSuggestion(prompt)
 
     return NextResponse.json({
@@ -125,22 +127,27 @@ Generate suggestion:`
 }
 
 /**
- * Generate suggestion using AI service
+ * Generate suggestion using Groq AI service
  */
 async function generateSuggestion(prompt: string): Promise<string> {
+  const apiKey = process.env.GROQ_API_KEY
+  if (!apiKey) {
+    console.error("GROQ_API_KEY is not configured")
+    return "// AI suggestion unavailable (missing API key)"
+  }
+
   try {
-    // Replace this with your actual AI service call
-    const response = await fetch("http://localhost:11434/api/generate", {
+    const response = await fetch(GROQ_API_URL, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
+      },
       body: JSON.stringify({
-        model: "codellama:latest",
-        prompt,
-        stream: false,
-        options: {
-          temperature: 0.7,
-          max_tokens: 300,
-        },
+        model: process.env.AI_MODEL || "openai/gpt-oss-20b",
+        messages: [{ role: "user", content: prompt }],
+        temperature: 0.7,
+        max_tokens: 300,
       }),
     })
 
@@ -149,7 +156,7 @@ async function generateSuggestion(prompt: string): Promise<string> {
     }
 
     const data = await response.json()
-    let suggestion = data.response
+    let suggestion = data.choices?.[0]?.message?.content || ""
 
     // Clean up the suggestion
     if (suggestion.includes("```")) {
