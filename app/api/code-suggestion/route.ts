@@ -144,7 +144,7 @@ async function generateSuggestion(prompt: string): Promise<string> {
         Authorization: `Bearer ${apiKey}`,
       },
       body: JSON.stringify({
-        model: process.env.AI_MODEL || "openai/gpt-oss-20b",
+        model: process.env.AI_MODEL || "llama-3.1-8b-instant",
         messages: [{ role: "user", content: prompt }],
         temperature: 0.7,
         max_tokens: 300,
@@ -152,7 +152,8 @@ async function generateSuggestion(prompt: string): Promise<string> {
     })
 
     if (!response.ok) {
-      throw new Error(`AI service error: ${response.statusText}`)
+      const errorText = await response.text()
+      throw new Error(`AI service error (${response.status}): ${errorText}`)
     }
 
     const data = await response.json()
