@@ -2,6 +2,9 @@ import { useState, useEffect, useCallback } from 'react';
 import { WebContainer } from '@webcontainer/api';
 import { TemplateFolder } from '@/features/playground/libs/path-to-json';
 
+let webcontainerInstance: WebContainer | null = null;
+let bootPromise: Promise<WebContainer> | null = null;
+
 interface UseWebContainerProps {
   templateData: TemplateFolder;
 }
@@ -12,7 +15,7 @@ interface UseWebContainerReturn {
   error: string | null;
   instance: WebContainer | null;
   writeFileSync: (path: string, content: string) => Promise<void>;
-  destroy: () => void; // Added destroy function
+  destroy: () => void;
 }
 
 export const useWebContainer = ({ templateData }: UseWebContainerProps): UseWebContainerReturn => {
@@ -26,10 +29,15 @@ export const useWebContainer = ({ templateData }: UseWebContainerProps): UseWebC
 
     async function initializeWebContainer() {
       try {
-        const webcontainerInstance = await WebContainer.boot();
-        
+        if (!webcontainerInstance) {
+          if (!bootPromise) {
+            bootPromise = WebContainer.boot();
+          }
+          webcontainerInstance = await bootPromise;
+        }
+
         if (!mounted) return;
-        
+
         setInstance(webcontainerInstance);
         setIsLoading(false);
       } catch (err) {
@@ -45,9 +53,6 @@ export const useWebContainer = ({ templateData }: UseWebContainerProps): UseWebC
 
     return () => {
       mounted = false;
-      if (instance) {
-        instance.teardown();
-      }
     };
   }, []);
 
@@ -74,10 +79,11 @@ export const useWebContainer = ({ templateData }: UseWebContainerProps): UseWebC
     }
   }, [instance]);
 
-  // Added destroy function
   const destroy = useCallback(() => {
     if (instance) {
       instance.teardown();
+      webcontainerInstance = null;
+      bootPromise = null;
       setInstance(null);
       setServerUrl(null);
     }
