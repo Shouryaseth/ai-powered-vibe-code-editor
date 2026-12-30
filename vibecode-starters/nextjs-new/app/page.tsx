@@ -1,4 +1,4 @@
-﻿export default function Home() {
+export default function Home() {
   return (
     <main style={{ padding: "2rem", textAlign: "center" }}>
       <h1>VibeCode Next.js Playground</h1>
