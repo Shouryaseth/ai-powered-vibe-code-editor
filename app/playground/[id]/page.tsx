@@ -1,4 +1,5 @@
 "use client";
+import dynamic from "next/dynamic";
 
 import React, { useRef } from "react";
 import { useState, useCallback } from "react";
@@ -37,9 +38,21 @@ import {
   ResizablePanel,
   ResizablePanelGroup,
 } from "@/components/ui/resizable";
-import WebContainerPreview from "@/features/webcontainers/components/webcontainer-preveiw";
+// import WebContainerPreview from "@/features/webcontainers/components/webcontainer-preveiw";
 import LoadingStep from "@/components/ui/loader";
-import { PlaygroundEditor } from "@/features/playground/components/playground-editor";
+// import { PlaygroundEditor } from "@/features/playground/components/playground-editor";
+const WebContainerPreview = dynamic(
+  () => import("@/features/webcontainers/components/webcontainer-preveiw"),
+  { ssr: false }
+);
+
+const PlaygroundEditor = dynamic(
+  () =>
+    import("@/features/playground/components/playground-editor").then(
+      (mod) => mod.PlaygroundEditor
+    ),
+  { ssr: false }
+);
 import ToggleAI from "@/features/playground/components/toggle-ai";
 import { useFileExplorer } from "@/features/playground/hooks/useFileExplorer";
 import { usePlayground } from "@/features/playground/hooks/usePlayground";
